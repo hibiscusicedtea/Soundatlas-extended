@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Discover popular artists, Canadian music, and artists across rock, pop, and country.">
+  <title>Soundatlas — discover artists</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Nunito+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <!-- Skip link improves keyboard navigation. -->
+  <a class="skip-link" href="#home">Skip to main content</a>
+
+  <!-- Main Discover/My Collection navigation -->
+  <header class="site-header">
+    <nav class="main-nav" aria-label="Main navigation">
+      <button class="nav-button active" type="button" data-view="discover" aria-current="page">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"></polygon></svg>
+        Discover
+      </button>
+      <button class="nav-button" type="button" data-view="saved">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg>
+        My Collection <span class="saved-count" id="saved-count">0</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="page" id="home">
+    <!-- Search form and common search suggestions -->
+    <section class="search-panel" aria-label="Search music">
+      <form class="search-form" id="search-form">
+        <label class="sr-only" for="search-mode">Search by</label>
+        <select id="search-mode" aria-label="Search by">
+          <option value="artist">Artist</option>
+          <option value="genre">Genre</option>
+          <option value="place">Place</option>
+        </select>
+        <label class="sr-only" for="artist-search">Search artists, music, or places</label>
+        <input id="artist-search" name="q" type="search" autocomplete="off" placeholder="Search artists, music, or places" required minlength="2">
+        <button class="search-button" type="submit"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>Search</button>
+      </form>
+      <div class="suggestions" aria-label="Popular artist searches">
+        <span>Popular searches</span>
+        <button type="button" data-query="Taylor Swift">Taylor Swift</button>
+        <button type="button" data-query="Drake">Drake</button>
+        <button type="button" data-query="The Weeknd">The Weeknd</button>
+        <button type="button" data-query="Beyoncé">Beyoncé</button>
+        <button type="button" data-query="Bad Bunny">Bad Bunny</button>
+        <button type="button" data-query="Billie Eilish">Billie Eilish</button>
+      </div>
+    </section>
+
+    <div class="notice" id="notice" role="status" aria-live="polite"></div>
+
+    <!-- Discover page with artist category rails -->
+    <div id="home-sections">
+      <section class="artist-section" aria-labelledby="popular-heading">
+        <header class="section-heading">
+          <h2 id="popular-heading">Popular artists</h2>
+          <button class="view-more" type="button" data-collection="popular">View more</button>
+        </header>
+        <div class="artist-rail" id="popular-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="popular-rail" aria-label="Scroll popular artists">
+      </section>
+
+      <section class="artist-section" aria-labelledby="alphabetical-heading">
+        <header class="section-heading">
+          <h2 id="alphabetical-heading">Artists A–Z</h2>
+          <button class="view-more" type="button" data-collection="alphabetical">View more</button>
+        </header>
+        <div class="artist-rail" id="alphabetical-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="alphabetical-rail" aria-label="Scroll artists A to Z">
+      </section>
+
+      <section class="artist-section" aria-labelledby="canadian-heading">
+        <header class="section-heading">
+          <h2 id="canadian-heading">Canadian artists</h2>
+          <button class="view-more" type="button" data-collection="canadian">View more</button>
+        </header>
+        <div class="artist-rail" id="canadian-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="canadian-rail" aria-label="Scroll Canadian artists">
+      </section>
+
+      <section class="artist-section" aria-labelledby="rock-heading">
+        <header class="section-heading">
+          <h2 id="rock-heading">Popular in rock</h2>
+          <button class="view-more" type="button" data-collection="rock">View more</button>
+        </header>
+        <div class="artist-rail" id="rock-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="rock-rail" aria-label="Scroll rock artists">
+      </section>
+
+      <section class="artist-section" aria-labelledby="pop-heading">
+        <header class="section-heading">
+          <h2 id="pop-heading">Popular in pop</h2>
+          <button class="view-more" type="button" data-collection="pop">View more</button>
+        </header>
+        <div class="artist-rail" id="pop-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="pop-rail" aria-label="Scroll pop artists">
+      </section>
+
+      <section class="artist-section" aria-labelledby="country-heading">
+        <header class="section-heading">
+          <h2 id="country-heading">Popular in country</h2>
+          <button class="view-more" type="button" data-collection="country">View more</button>
+        </header>
+        <div class="artist-rail" id="country-rail"></div>
+        <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="country-rail" aria-label="Scroll country artists">
+      </section>
+    </div>
+
+    <!-- Detailed artist category page and filters -->
+    <section class="collection-page" id="collection-page" aria-labelledby="collection-title" hidden>
+      <button class="back-button" type="button" data-view="discover">Back to Discover</button>
+      <header class="collection-heading">
+        <h1 id="collection-title"></h1>
+        <p id="collection-subtitle"></p>
+      </header>
+      <div class="collection-filters" aria-label="Filter artists">
+        <label>
+          <span>Artist name</span>
+          <input id="collection-search" type="search" placeholder="Filter by name">
+        </label>
+        <label>
+          <span>Genre</span>
+          <select id="collection-genre"><option value="">All genres</option></select>
+        </label>
+        <label>
+          <span>Country</span>
+          <select id="collection-country"><option value="">All countries</option></select>
+        </label>
+        <button class="clear-filters" id="clear-filters" type="button">Clear filters</button>
+      </div>
+      <p class="collection-count" id="collection-count" aria-live="polite"></p>
+      <div class="collection-grid" id="collection-grid"></div>
+    </section>
+
+    <!-- Search and My Collection results -->
+    <section class="results-section" id="results-section" aria-labelledby="results-heading" hidden>
+      <header class="section-heading">
+        <h2 id="results-heading">Artists</h2>
+        <span class="results-count" id="results-count"></span>
+      </header>
+      <div class="artist-rail" id="results-rail"></div>
+      <input class="rail-scrollbar" type="range" min="0" max="0" value="0" step="1" data-rail-target="results-rail" aria-label="Scroll search results">
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>Data sources and storage:</p>
+    <ul>
+      <li><a href="https://musicbrainz.org/doc/MusicBrainz_API" target="_blank" rel="noreferrer">MusicBrainz API</a> — artist search, tags, and releases</li>
+      <li><a href="https://www.wikidata.org/wiki/Wikidata:Data_access" target="_blank" rel="noreferrer">Wikidata API</a> — artist descriptions and background</li>
+      <li><a href="https://www.mongodb.com/atlas/database" target="_blank" rel="noreferrer">MongoDB Atlas</a> — saved artists, notes, and statuses</li>
+    </ul>
+  </footer>
+</body>
+</html>

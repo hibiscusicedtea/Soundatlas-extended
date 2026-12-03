@@ -1,0 +1,17 @@
+{
+  "name": "soundatlas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An artist discovery website using MusicBrainz, Wikidata, and a MongoDB Atlas collection.",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "mongodb": "^6.22.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
