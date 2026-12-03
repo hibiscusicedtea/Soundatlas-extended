@@ -1,22 +1,20 @@
-// Soundatlas backend: serves the frontend and connects music APIs and MongoDB.
+// Shared backend entry point for the Vercel API function and local server.
 require('dotenv').config();
 
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
-const { MongoClient, ObjectId } = require('mongodb');
+const { ObjectId } = require('mongodb');
+const {
+  closeDatabase,
+  getDatabaseStatus,
+  getSavedArtistsCollection
+} = require('./database');
+const { getArtistDetails, searchArtists } = require('./musicbrainz');
 
 const PORT = process.env.PORT || 3000;
-const PUBLIC_FOLDER = path.join(__dirname, 'public');
-const MUSICBRAINZ_API = 'https://musicbrainz.org/ws/2';
-const MONGODB_URI = process.env.MONGODB_URI || '';
-const MONGODB_DB = process.env.MONGODB_DB || 'soundatlas';
-
-let mongoClient;
-let savedArtistsCollectionPromise;
-let musicBrainzQueue = Promise.resolve();
-let lastMusicBrainzRequest = 0;
+const PUBLIC_FOLDER = path.join(__dirname, '..', 'public');
 
 // Sends JSON responses consistently from every API route.
 function sendJson(response, status, payload) {
@@ -79,36 +77,6 @@ function cleanText(value, maxLength) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-// Creates and reuses one MongoDB connection for the lifetime of the server.
-async function getSavedArtistsCollection() {
-  if (!MONGODB_URI) {
-    throw apiError('MongoDB Atlas is not configured. Add MONGODB_URI to your .env file.', 503);
-  }
-
-  if (!savedArtistsCollectionPromise) {
-    savedArtistsCollectionPromise = (async () => {
-      const client = new MongoClient(MONGODB_URI);
-      try {
-        await client.connect();
-        mongoClient = client;
-        const collection = client.db(MONGODB_DB).collection('savedArtists');
-        await collection.createIndex(
-          { ownerId: 1, musicBrainzId: 1 },
-          { unique: true }
-        );
-        return collection;
-      } catch (error) {
-        await client.close().catch(() => {});
-        savedArtistsCollectionPromise = null;
-        console.error(`MongoDB connection failed: ${error.message}`);
-        throw apiError('Could not connect to MongoDB Atlas. Check your connection string and Atlas network access.', 503);
-      }
-    })();
-  }
-
-  return savedArtistsCollectionPromise;
-}
-
 // Keeps server-saved artist documents in the simple format used by the frontend.
 function serializeSavedArtist(record) {
   return {
@@ -125,115 +93,6 @@ function serializeSavedArtist(record) {
     note: record.note || '',
     savedAt: record.createdAt instanceof Date ? record.createdAt.toISOString() : '',
     updatedAt: record.updatedAt instanceof Date ? record.updatedAt.toISOString() : ''
-  };
-}
-
-// MusicBrainz asks callers to make at most one request per second.
-// This queue reduces the chance of a 503 response.
-async function musicBrainzFetch(url) {
-  const request = musicBrainzQueue.then(async () => {
-    for (let attempt = 1; attempt <= 3; attempt += 1) {
-      const wait = Math.max(0, 1050 - (Date.now() - lastMusicBrainzRequest));
-      if (wait) await new Promise(resolve => setTimeout(resolve, wait));
-
-      lastMusicBrainzRequest = Date.now();
-      const response = await fetch(url, {
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'Soundatlas/1.0'
-        }
-      });
-
-      if (response.status === 503 && attempt < 3) {
-        await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
-        continue;
-      }
-      if (!response.ok) throw new Error(`MusicBrainz returned HTTP ${response.status}`);
-      return response.json();
-    }
-  });
-
-  musicBrainzQueue = request.catch(() => {});
-  return request;
-}
-
-// Searches artists by name, genre tag, or place.
-async function searchArtists(query, mode) {
-  const field = { artist: 'artist', genre: 'tag', place: 'area' }[mode] || 'artist';
-  const safeQuery = query.replaceAll('"', '').trim();
-  const params = new URLSearchParams({
-    query: `${field}:"${safeQuery}"`,
-    fmt: 'json',
-    limit: '12'
-  });
-  const data = await musicBrainzFetch(`${MUSICBRAINZ_API}/artist/?${params}`);
-
-  return (data.artists || []).map(record => ({
-    id: record.id,
-    name: record.name,
-    type: record.type || 'Artist',
-    area: record.area?.name || record['begin-area']?.name || 'Location not listed',
-    country: record.country || '',
-    beginDate: record['life-span']?.begin || '',
-    endDate: record['life-span']?.end || '',
-    ended: Boolean(record['life-span']?.ended),
-    disambiguation: record.disambiguation || '',
-    tags: (record.tags || [])
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
-      .map(tag => tag.name)
-  }));
-}
-
-// Loads an artist's biography, releases, and location from MusicBrainz.
-async function getArtistDetails(id) {
-  const artist = await musicBrainzFetch(
-    `${MUSICBRAINZ_API}/artist/${encodeURIComponent(id)}?inc=url-rels+release-groups&fmt=json`
-  );
-
-  const wikidataRelation = (artist.relations || []).find(relation =>
-    /wikidata\.org\/wiki\/Q\d+/i.test(relation.url?.resource || '')
-  );
-  const qid = wikidataRelation?.url?.resource.match(/Q\d+/)?.[0];
-  let wikidata = null;
-
-  if (qid) {
-    try {
-      const response = await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`);
-      if (response.ok) {
-        const payload = await response.json();
-        const entity = payload.entities?.[qid];
-        if (entity) {
-          wikidata = {
-            description: entity.descriptions?.en?.value || '',
-            wikipediaUrl: entity.sitelinks?.enwiki?.url || `https://www.wikidata.org/wiki/${qid}`
-          };
-        }
-      }
-    } catch {
-      // Wikidata is optional; MusicBrainz details remain available.
-    }
-  }
-
-  return {
-    id: artist.id,
-    name: artist.name,
-    type: artist.type || 'Artist',
-    area: artist.area?.name || artist['begin-area']?.name || 'Location not listed',
-    country: artist.country || '',
-    beginDate: artist['life-span']?.begin || '',
-    endDate: artist['life-span']?.end || '',
-    disambiguation: artist.disambiguation || '',
-    tags: (artist.tags || [])
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 5)
-      .map(tag => tag.name),
-    releases: (artist['release-groups'] || []).slice(0, 5).map(release => ({
-      title: release.title,
-      type: release['primary-type'] || 'Release',
-      year: release['first-release-date']?.slice(0, 4) || ''
-    })),
-    wikidata
   };
 }
 
@@ -344,8 +203,7 @@ async function handleRequest(request, response) {
       if (request.method !== 'GET') return sendJson(response, 405, { error: 'Use GET for health.' });
       return sendJson(response, 200, {
         ok: true,
-        persistentStorageConfigured: Boolean(MONGODB_URI),
-        database: MONGODB_DB
+        ...getDatabaseStatus()
       });
     }
 
@@ -422,7 +280,7 @@ if (require.main === module) {
   });
 
   async function closeServer() {
-    if (mongoClient) await mongoClient.close();
+    await closeDatabase();
     server.close(() => process.exit(0));
   }
 

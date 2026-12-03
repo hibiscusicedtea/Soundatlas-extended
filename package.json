@@ -4,8 +4,7 @@
   "private": true,
   "description": "An artist discovery website using MusicBrainz, Wikidata, and a MongoDB Atlas collection.",
   "scripts": {
-    "start": "node server.js",
-    "serve": "node server.js"
+    "start": "node server/index.js"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
